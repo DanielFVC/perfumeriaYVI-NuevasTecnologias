@@ -104,6 +104,20 @@
         </article>
       </div>
     </c:if>
+
+    <c:if test="${vm.puedeVerProductos}">
+      <div class="col-12 col-sm-6 col-xl-3">
+        <article class="modulo">
+          <span class="modulo-icono"><i class="fa-solid fa-robot"></i></span>
+          <h2 class="modulo-nombre">Agentes de IA</h2>
+          <p class="modulo-texto">Un agente reactivo vigila el stock y uno deliberativo planifica las compras con el pronóstico.</p>
+          <div class="modulo-acciones">
+            <a href="${ctx}/agentes" class="btn btn-primary btn-sm"><i class="fa-solid fa-brain me-1"></i>Ver agentes</a>
+            <a href="${ctx}/ordenes" class="enlace">Órdenes de compra</a>
+          </div>
+        </article>
+      </div>
+    </c:if>
   </div>
   <p class="pie-yvi">&copy; 2026 Perfumería YVI · Sistema de inventario y ventas</p>
 </main>

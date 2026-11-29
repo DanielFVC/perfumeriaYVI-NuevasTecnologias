@@ -53,6 +53,24 @@ public class JdbcVentaRepository extends RepositorioBase implements VentaReposit
     }
 
     @Override
+    public List<Venta> listarPagina(int limite, int desplazamiento) {
+        return jdbc.query(SELECT_BASE + " ORDER BY v.fecha DESC, v.id_venta DESC LIMIT ? OFFSET ?",
+                MAPPER, limite, desplazamiento);
+    }
+
+    @Override
+    public int contar() {
+        Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM venta", Integer.class);
+        return total == null ? 0 : total;
+    }
+
+    @Override
+    public double totalVendido() {
+        Double total = jdbc.queryForObject("SELECT COALESCE(SUM(total), 0) FROM venta", Double.class);
+        return total == null ? 0 : total;
+    }
+
+    @Override
     public Optional<Venta> buscarPorId(int id) {
         Optional<Venta> venta = jdbc.query(SELECT_BASE + " WHERE v.id_venta = ?", MAPPER, id)
                 .stream().findFirst();

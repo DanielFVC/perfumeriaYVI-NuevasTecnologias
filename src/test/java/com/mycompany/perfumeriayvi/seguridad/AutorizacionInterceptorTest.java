@@ -25,6 +25,12 @@ class AutorizacionInterceptorTest {
         public String listar() { return "ok"; }
     }
 
+    @RequiereAcceso(Modulo.PRODUCTOS)
+    @PermiteTokenApi
+    static class ApiDeAgentes {
+        public String estado() { return "ok"; }
+    }
+
     static class BinderPublico {
         @AccesoPublico
         public String login() { return "ok"; }
@@ -39,7 +45,7 @@ class AutorizacionInterceptorTest {
     void preparar() throws Exception {
         usuarios = mock(UsuarioRepository.class);
         eventos = mock(EventosSeguridad.class);
-        interceptor = new AutorizacionInterceptor(usuarios, eventos, Clock.systemDefaultZone());
+        interceptor = new AutorizacionInterceptor(usuarios, eventos, Clock.systemDefaultZone(), new TokenApi(""));
         accionClientes = new HandlerMethod(new BinderDeClientes(), BinderDeClientes.class.getMethod("listar"));
     }
 
@@ -111,5 +117,34 @@ class AutorizacionInterceptorTest {
         v.setBloqueadoHasta(LocalDateTime.now().plusMinutes(5));
         MockHttpServletResponse res = new MockHttpServletResponse();
         assertFalse(interceptor.preHandle(req, res, accionClientes));
+    }
+
+    @Test
+    void laApiDeAgentesAceptaElTokenSinSesion() throws Exception {
+        AutorizacionInterceptor conToken = new AutorizacionInterceptor(usuarios, eventos, Clock.systemDefaultZone(),
+                new TokenApi("token-de-prueba-123456"));
+        HandlerMethod api = new HandlerMethod(new ApiDeAgentes(), ApiDeAgentes.class.getMethod("estado"));
+
+        MockHttpServletRequest conCabecera = new MockHttpServletRequest("GET", "/api/agentes/estado");
+        conCabecera.addHeader(TokenApi.CABECERA, "token-de-prueba-123456");
+        assertTrue(conToken.preHandle(conCabecera, new MockHttpServletResponse(), api));
+
+        MockHttpServletRequest tokenFalso = new MockHttpServletRequest("GET", "/api/agentes/estado");
+        tokenFalso.addHeader(TokenApi.CABECERA, "otro-token-cualquiera");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        assertFalse(conToken.preHandle(tokenFalso, res, api));
+        assertEquals("/login", res.getRedirectedUrl());
+
+        // El token no abre los módulos que no lo permiten
+        MockHttpServletRequest aClientes = new MockHttpServletRequest("GET", "/clientes");
+        aClientes.addHeader(TokenApi.CABECERA, "token-de-prueba-123456");
+        assertFalse(conToken.preHandle(aClientes, new MockHttpServletResponse(), accionClientes));
+    }
+
+    @Test
+    void unTokenCortoDejaApagadoElAccesoConToken() {
+        assertFalse(new TokenApi("corto").isHabilitado());
+        assertFalse(new TokenApi("").isHabilitado());
+        assertTrue(new TokenApi("token-de-prueba-123456").isHabilitado());
     }
 }

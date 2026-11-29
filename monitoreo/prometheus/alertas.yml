@@ -83,3 +83,22 @@ groups:
         annotations:
           resumen: "Hay más de 5 productos con stock bajo (RF06)"
           descripcion: "{{ $value }} productos tienen stock menor o igual al mínimo. Conviene hacer pedido a proveedores."
+
+      - alert: ProductosAgotadosSegunAgente
+        expr: perfumeria_agentes_alertas{job="perfumeria-app", nivel="AGOTADO"} >= 3
+        for: 10m
+        labels:
+          severidad: advertencia
+          requisito: Agentes de IA
+        annotations:
+          resumen: "El agente reactivo reporta 3 o más productos agotados"
+          descripcion: "{{ $value }} productos están en 0. Revise el plan del agente deliberativo y apruebe la orden de compra."
+
+      - alert: MicroservicioInventarioSinResponder
+        expr: sum(increase(perfumeria_agentes_microservicio_total{job="perfumeria-app", resultado="error"}[10m])) > 0
+        labels:
+          severidad: info
+          requisito: Agentes de IA
+        annotations:
+          resumen: "ms-inventario no responde al agente reactivo"
+          descripcion: "El agente sigue funcionando, pero no recibe el cálculo del microservicio. Revise que ms-inventario esté encendido."

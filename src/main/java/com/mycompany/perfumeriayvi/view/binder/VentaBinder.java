@@ -34,11 +34,11 @@ public class VentaBinder {
         this.viewModels = viewModels;
     }
 
-    /** RF08: reporte de ventas. */
+    /** RF08: reporte de ventas por páginas (?pagina=2). */
     @GetMapping
-    public String reporte(Model model) {
+    public String reporte(@RequestParam(name = "pagina", defaultValue = "1") int pagina, Model model) {
         VentaViewModel vm = viewModels.getObject();
-        vm.cargarReporte();
+        vm.cargarReporte(pagina);
         vm.aplicarMensajes(model.getAttribute("mensaje"), model.getAttribute("error"));
         model.addAttribute("vm", vm);
         return "reportes";

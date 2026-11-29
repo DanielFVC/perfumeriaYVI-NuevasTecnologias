@@ -22,6 +22,8 @@ import java.util.Optional;
  * - RF01 (CU01): sin sesión iniciada solo se puede ver el login.
  * - RF03 (CU03, HU02): antes de ejecutar una acción se verifica el rol y el permiso del módulo
  *   ({@link RequiereAcceso}). Si no tiene permiso responde 403 y lo registra (RNF-S7).
+ * - API de agentes: un controlador con {@link PermiteTokenApi} también acepta el token de la cabecera
+ *   X-API-Key ({@link TokenApi}), para que otro sistema la use sin sesión.
  * - RF09/RF10: los datos del usuario se recargan en cada petición, así un bloqueo o un cambio
  *   de permisos hecho por el administrador se aplica de inmediato, sin esperar a que cierre sesión.
  */
@@ -33,11 +35,13 @@ public class AutorizacionInterceptor implements HandlerInterceptor {
     private final UsuarioRepository usuarios;
     private final EventosSeguridad eventos;
     private final Clock reloj;
+    private final TokenApi tokenApi;
 
-    public AutorizacionInterceptor(UsuarioRepository usuarios, EventosSeguridad eventos, Clock reloj) {
+    public AutorizacionInterceptor(UsuarioRepository usuarios, EventosSeguridad eventos, Clock reloj, TokenApi tokenApi) {
         this.usuarios = usuarios;
         this.eventos = eventos;
         this.reloj = reloj;
+        this.tokenApi = tokenApi;
     }
 
     @Override
@@ -48,6 +52,11 @@ public class AutorizacionInterceptor implements HandlerInterceptor {
             return true; // recursos estáticos
         }
         if (esPublico(metodo)) {
+            return true;
+        }
+        // API de agentes: acceso de otro sistema con el token de la cabecera X-API-Key
+        if (metodo.getBeanType().isAnnotationPresent(PermiteTokenApi.class) && tokenApi.valido(request)) {
+            request.setAttribute(TokenApi.USUARIO_API, Boolean.TRUE);
             return true;
         }
 

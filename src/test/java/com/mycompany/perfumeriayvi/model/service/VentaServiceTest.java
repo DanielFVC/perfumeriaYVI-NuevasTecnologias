@@ -10,6 +10,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.List;
 import java.util.Optional;
@@ -25,12 +26,14 @@ class VentaServiceTest {
     private VentaRepository repositorio;
     private VentaService servicio;
     private SimpleMeterRegistry metricas;
+    private ApplicationEventPublisher eventos;
 
     @BeforeEach
     void preparar() {
         repositorio = mock(VentaRepository.class);
         metricas = new SimpleMeterRegistry();
-        servicio = new VentaService(repositorio, new MetricasPerfumeria(metricas));
+        eventos = mock(ApplicationEventPublisher.class);
+        servicio = new VentaService(repositorio, new MetricasPerfumeria(metricas), eventos);
         when(repositorio.precioVenta(1)).thenReturn(OptionalDouble.of(35000));
         when(repositorio.precioVenta(2)).thenReturn(OptionalDouble.of(65000));
         when(repositorio.descontarStock(anyInt(), anyInt())).thenReturn(true);
@@ -52,6 +55,8 @@ class VentaServiceTest {
         // Monitoreo: la venta queda contada con su monto
         assertEquals(1.0, metricas.get("perfumeria.ventas").tag("operacion", "registrada").counter().count());
         assertEquals(3 * 35000 + 2 * 65000, metricas.get("perfumeria.ventas.monto").summary().totalAmount(), 0.001);
+        // Agentes de IA: se avisa al agente reactivo qué productos cambiaron de stock
+        verify(eventos).publishEvent(new InventarioCambiadoEvento(List.of(1, 2), "venta registrada"));
     }
 
     @Test
@@ -104,5 +109,23 @@ class VentaServiceTest {
         verify(repositorio).devolverStock(1, 2);
         verify(repositorio).descontarStock(2, 1);
         verify(repositorio).actualizar(argThat(v -> v.getId() == 10 && v.getIdUser() == 3), eq("admin"));
+    }
+
+    @Test
+    void reportePorPaginasConElTotalDeTodasLasVentas() {
+        when(repositorio.contar()).thenReturn(120);
+        when(repositorio.totalVendido()).thenReturn(9_000_000.0);
+        when(repositorio.listarPagina(50, 50)).thenReturn(List.of(new Venta()));
+
+        PaginaVentas p = servicio.pagina(2, 50);
+
+        assertEquals(2, p.pagina());
+        assertEquals(3, p.totalPaginas());
+        assertEquals(120, p.totalVentas());
+        assertEquals(9_000_000.0, p.totalVendido(), 0.001);
+        assertEquals(1, p.ventas().size());
+        // Una página fuera de rango se ajusta a la última
+        servicio.pagina(99, 50);
+        verify(repositorio).listarPagina(50, 100);
     }
 }

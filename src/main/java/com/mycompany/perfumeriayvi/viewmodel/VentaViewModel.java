@@ -6,6 +6,7 @@ import com.mycompany.perfumeriayvi.model.entity.Producto;
 import com.mycompany.perfumeriayvi.model.entity.Venta;
 import com.mycompany.perfumeriayvi.model.service.ClienteService;
 import com.mycompany.perfumeriayvi.model.service.ProductoService;
+import com.mycompany.perfumeriayvi.model.service.PaginaVentas;
 import com.mycompany.perfumeriayvi.model.service.VentaService;
 
 import org.springframework.context.annotation.Scope;
@@ -34,6 +35,12 @@ public class VentaViewModel extends ViewModelBase {
     private List<Producto> productos = List.of();
     private Venta venta = ventaVacia();
     private double totalVendido;
+    private int pagina = 1;
+    private int totalPaginas = 1;
+    private int cantidadVentas;
+
+    /** Ventas por página en el reporte. */
+    public static final int VENTAS_POR_PAGINA = 50;
 
     public VentaViewModel(VentaService servicio, ClienteService clienteService, ProductoService productoService) {
         this.servicio = servicio;
@@ -41,12 +48,25 @@ public class VentaViewModel extends ViewModelBase {
         this.productoService = productoService;
     }
 
-    /** RF08: reporte de ventas con el total vendido. */
-    public void cargarReporte() {
+    /** RF08: reporte de ventas por páginas, con el total vendido de todas las ventas. */
+    public void cargarReporte(int numeroPagina) {
         ejecutar(() -> {
-            ventas = servicio.listar();
-            totalVendido = ventas.stream().mapToDouble(Venta::getTotal).sum();
+            PaginaVentas p = servicio.pagina(numeroPagina, VENTAS_POR_PAGINA);
+            ventas = p.ventas();
+            pagina = p.pagina();
+            totalPaginas = p.totalPaginas();
+            cantidadVentas = p.totalVentas();
+            totalVendido = p.totalVendido();
         }, null);
+    }
+
+    /** Páginas que se muestran en la barra de navegación: hasta 2 a cada lado de la actual. */
+    public List<Integer> getPaginasVisibles() {
+        List<Integer> lista = new ArrayList<>();
+        for (int i = Math.max(1, pagina - 2); i <= Math.min(totalPaginas, pagina + 2); i++) {
+            lista.add(i);
+        }
+        return lista;
     }
 
     /** RF07: formulario de nueva venta con la fecha de hoy. */
@@ -132,4 +152,7 @@ public class VentaViewModel extends ViewModelBase {
     public List<Producto> getProductos() { return productos; }
     public Venta getVenta() { return venta; }
     public double getTotalVendido() { return totalVendido; }
+    public int getPagina() { return pagina; }
+    public int getTotalPaginas() { return totalPaginas; }
+    public int getCantidadVentas() { return cantidadVentas; }
 }

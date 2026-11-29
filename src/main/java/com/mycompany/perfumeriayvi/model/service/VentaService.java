@@ -5,6 +5,7 @@ import com.mycompany.perfumeriayvi.model.entity.Venta;
 import com.mycompany.perfumeriayvi.model.repository.VentaRepository;
 import com.mycompany.perfumeriayvi.monitoreo.MetricasPerfumeria;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,21 +26,35 @@ import static com.mycompany.perfumeriayvi.model.service.Validaciones.exigir;
  *   con el precio vigente y descontar el stock (no se vende más de lo disponible).
  * - RF08 (CU08, HU07): consultar, actualizar y eliminar ventas devolviendo el stock.
  * - RNF-F1: cada operación es una transacción; si algo falla se revierte completa.
+ * - Agentes de IA: al cambiar el stock publica {@link InventarioCambiadoEvento}, que percibe el
+ *   agente reactivo de stock (paquete agentes).
  */
 @Service
 public class VentaService {
 
     private final VentaRepository repositorio;
     private final MetricasPerfumeria metricas;
+    private final ApplicationEventPublisher eventos;
 
-    public VentaService(VentaRepository repositorio, MetricasPerfumeria metricas) {
+    public VentaService(VentaRepository repositorio, MetricasPerfumeria metricas,
+                        ApplicationEventPublisher eventos) {
         this.repositorio = repositorio;
         this.metricas = metricas;
+        this.eventos = eventos;
     }
 
     /** RF08: reporte de ventas. */
     public List<Venta> listar() {
         return repositorio.listar();
+    }
+
+    /** RF08: reporte por páginas (la página se ajusta si está fuera de rango). */
+    public PaginaVentas pagina(int numero, int tamano) {
+        int total = repositorio.contar();
+        int paginas = Math.max(1, (int) Math.ceil(total / (double) tamano));
+        int actual = Math.min(Math.max(1, numero), paginas);
+        List<Venta> ventas = repositorio.listarPagina(tamano, (actual - 1) * tamano);
+        return new PaginaVentas(ventas, actual, paginas, total, repositorio.totalVendido());
     }
 
     /** RF08: venta con sus líneas para editarla. */
@@ -57,6 +72,7 @@ public class VentaService {
         descontarInventario(venta.getDetalles());
         int id = repositorio.registrar(venta, usuario);
         metricas.ventaRegistrada(venta.getTotal());
+        avisarCambioInventario(venta.getDetalles(), "venta registrada");
         return id;
     }
 
@@ -73,6 +89,9 @@ public class VentaService {
         descontarInventario(venta.getDetalles());
         repositorio.actualizar(venta, usuario);
         metricas.ventaCorregida();
+        List<DetalleVenta> afectados = new ArrayList<>(anterior.getDetalles());
+        afectados.addAll(venta.getDetalles());
+        avisarCambioInventario(afectados, "venta corregida");
     }
 
     /** RF08 + RNF-F1: eliminar (anular) venta devolviendo las unidades al inventario. */
@@ -82,6 +101,7 @@ public class VentaService {
         devolverInventario(venta.getDetalles());
         repositorio.eliminar(idVenta, usuario);
         metricas.ventaAnulada();
+        avisarCambioInventario(venta.getDetalles(), "venta anulada");
     }
 
     /** RF07: valida los datos, agrupa productos repetidos y calcula subtotales y total. */
@@ -141,5 +161,11 @@ public class VentaService {
         for (DetalleVenta d : detalles) {
             repositorio.devolverStock(d.getIdProducto(), d.getCantidad());
         }
+    }
+
+    /** Agentes de IA: avisa qué productos cambiaron de stock (lo percibe el agente reactivo). */
+    private void avisarCambioInventario(List<DetalleVenta> detalles, String origen) {
+        List<Integer> ids = detalles.stream().map(DetalleVenta::getIdProducto).distinct().toList();
+        eventos.publishEvent(new InventarioCambiadoEvento(ids, origen));
     }
 }

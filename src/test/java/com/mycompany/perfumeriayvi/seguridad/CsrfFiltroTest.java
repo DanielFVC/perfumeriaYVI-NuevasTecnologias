@@ -18,7 +18,7 @@ class CsrfFiltroTest {
 
     @BeforeEach
     void preparar() {
-        filtro = new CsrfFiltro(mock(EventosSeguridad.class));
+        filtro = new CsrfFiltro(mock(EventosSeguridad.class), new TokenApi("token-de-prueba-123456"));
         sesion = new MockHttpSession();
         sesion.setAttribute(CsrfToken.ATRIBUTO_SESION, "token-correcto");
     }
@@ -72,5 +72,23 @@ class CsrfFiltroTest {
         assertNotNull(cadena.getRequest());
         CsrfToken token = (CsrfToken) req.getAttribute("_csrf");
         assertEquals("token-correcto", token.getToken());
+    }
+
+    @Test
+    void laApiConTokenValidoNoNecesitaCsrf() throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/agentes/revisar");
+        req.addHeader(TokenApi.CABECERA, "token-de-prueba-123456");
+        MockFilterChain cadena = new MockFilterChain();
+        filtro.doFilter(req, new MockHttpServletResponse(), cadena);
+        assertNotNull(cadena.getRequest());
+    }
+
+    @Test
+    void elTokenNoSirveFueraDeLaApi() throws Exception {
+        MockHttpServletRequest req = post(null);
+        req.addHeader(TokenApi.CABECERA, "token-de-prueba-123456");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        filtro.doFilter(req, res, new MockFilterChain());
+        assertEquals(403, res.getStatus());
     }
 }

@@ -3,6 +3,8 @@
 #     docker compose up -d --build
 # App:  http://localhost:8080     (usuario admin / Admin2026*)
 # BD:   MariaDB 10.4 (misma versión de XAMPP) con la base ficticia v2
+#       + 03-ventas-simuladas.sql (historial depurado en DataMelt)
+# Agentes de IA: http://localhost:8080/agentes (ver docs/AGENTES_IA.md)
 #
 # Etapas OPERAR y MONITOREAR (ver docs/MONITOREO.md):
 #     docker compose --profile monitoreo up -d --build
@@ -23,6 +25,10 @@ services:
     volumes:
       - ./database/perfumeriayvi_v2.sql:/docker-entrypoint-initdb.d/01-perfumeriayvi_v2.sql:ro
       - ./docker/mysql/02-usuario-app.sh:/docker-entrypoint-initdb.d/02-usuario-app.sh:ro
+      # Historial limpio de DataMelt (37.596 ventas, ene 2024 - oct 2026) para los agentes de IA
+      - ./database/03-ventas-simuladas.sql:/docker-entrypoint-initdb.d/03-ventas-simuladas.sql:ro
+      # Memoria de los agentes y órdenes de compra
+      - ./database/04-agentes-y-compras.sql:/docker-entrypoint-initdb.d/04-agentes-y-compras.sql:ro
       - datos-mariadb:/var/lib/mysql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_ROOT_PASSWORD:-CambieEstaClaveRoot2026*}"]
@@ -45,6 +51,12 @@ services:
       DB_PASSWORD: ${APP_DB_PASSWORD:-PerfumeriaApp2026*}
       COOKIE_SECURE: "false"   # en local no hay HTTPS; en un servidor real debe ser true
       MANAGEMENT_PORT: "8081"  # salud y métricas: solo dentro de la red de Docker
+      # Agentes de IA: microservicio ms-inventario (corre fuera de Docker, en este computador)
+      AGENTES_MS_INVENTARIO_URL: ${AGENTES_MS_INVENTARIO_URL:-http://host.docker.internal:8091}
+      # Token de la API de agentes (cabecera X-API-Key); vacío = solo con sesión
+      AGENTES_API_TOKEN: ${AGENTES_API_TOKEN:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # para llegar a ms-inventario desde el contenedor
     ports:
       - "8080:8080"            # el 8081 NO se publica: las métricas no quedan expuestas
     volumes:

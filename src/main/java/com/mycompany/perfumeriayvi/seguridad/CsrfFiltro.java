@@ -30,9 +30,11 @@ public class CsrfFiltro extends OncePerRequestFilter {
     private static final Set<String> METODOS_SEGUROS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
 
     private final EventosSeguridad eventos;
+    private final TokenApi tokenApi;
 
-    public CsrfFiltro(EventosSeguridad eventos) {
+    public CsrfFiltro(EventosSeguridad eventos, TokenApi tokenApi) {
         this.eventos = eventos;
+        this.tokenApi = tokenApi;
     }
 
     @Override
@@ -42,6 +44,11 @@ public class CsrfFiltro extends OncePerRequestFilter {
         request.setAttribute(CsrfToken.ATRIBUTO_REQUEST, new CsrfToken(request));
 
         if (METODOS_SEGUROS.contains(request.getMethod())) {
+            chain.doFilter(request, response);
+            return;
+        }
+        // La API con token no usa cookies de sesión, así que no aplica CSRF (el token ya autentica)
+        if (request.getRequestURI().startsWith(request.getContextPath() + "/api/") && tokenApi.valido(request)) {
             chain.doFilter(request, response);
             return;
         }

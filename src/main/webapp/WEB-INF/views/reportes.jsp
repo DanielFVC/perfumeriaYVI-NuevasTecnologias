@@ -20,7 +20,7 @@
     </div>
     <%@ include file="/WEB-INF/views/fragmentos/mensajes.jspf" %>
     <div class="row g-3 mb-3">
-      <div class="col-sm-6"><div class="border rounded p-3 bg-light">Ventas registradas<div class="fs-4 fw-bold">${fn:length(vm.ventas)}</div></div></div>
+      <div class="col-sm-6"><div class="border rounded p-3 bg-light">Ventas registradas<div class="fs-4 fw-bold"><fmt:formatNumber value="${vm.cantidadVentas}"/></div></div></div>
       <div class="col-sm-6"><div class="border rounded p-3 bg-light">Total vendido<div class="fs-4 fw-bold">$<fmt:formatNumber value="${vm.totalVendido}" maxFractionDigits="0"/></div></div></div>
     </div>
     <div class="table-responsive">
@@ -53,6 +53,20 @@
         </tbody>
       </table>
     </div>
+    <c:if test="${vm.totalPaginas > 1}">
+      <nav aria-label="Páginas del reporte" class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <span class="text-muted small">Página ${vm.pagina} de ${vm.totalPaginas} · ${fn:length(vm.ventas)} ventas por página, de la más reciente a la más antigua</span>
+        <ul class="pagination pagination-sm mb-0">
+          <li class="page-item ${vm.pagina == 1 ? 'disabled' : ''}"><a class="page-link" href="${ctx}/ventas?pagina=1">Primera</a></li>
+          <li class="page-item ${vm.pagina == 1 ? 'disabled' : ''}"><a class="page-link" href="${ctx}/ventas?pagina=${vm.pagina - 1}">Anterior</a></li>
+          <c:forEach var="n" items="${vm.paginasVisibles}">
+            <li class="page-item ${n == vm.pagina ? 'active' : ''}"><a class="page-link" href="${ctx}/ventas?pagina=${n}">${n}</a></li>
+          </c:forEach>
+          <li class="page-item ${vm.pagina == vm.totalPaginas ? 'disabled' : ''}"><a class="page-link" href="${ctx}/ventas?pagina=${vm.pagina + 1}">Siguiente</a></li>
+          <li class="page-item ${vm.pagina == vm.totalPaginas ? 'disabled' : ''}"><a class="page-link" href="${ctx}/ventas?pagina=${vm.totalPaginas}">Última</a></li>
+        </ul>
+      </nav>
+    </c:if>
     <a href="${ctx}/index" class="btn btn-secondary">Volver</a>
   </div>
 </main>

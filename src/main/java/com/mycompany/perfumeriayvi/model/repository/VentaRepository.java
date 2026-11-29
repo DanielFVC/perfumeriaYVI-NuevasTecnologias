@@ -16,6 +16,15 @@ public interface VentaRepository {
 
     List<Venta> listar();
 
+    /** RF08: una página del reporte, de la venta más reciente a la más antigua. */
+    List<Venta> listarPagina(int limite, int desplazamiento);
+
+    /** RF08: cantidad total de ventas. */
+    int contar();
+
+    /** RF08: suma de todas las ventas. */
+    double totalVendido();
+
     Optional<Venta> buscarPorId(int id);
 
     /** RF07: precio de venta vigente; vacío si el producto no existe. */
